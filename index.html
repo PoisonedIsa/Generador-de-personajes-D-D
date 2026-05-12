@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador Automático de Hojas D&D 5e - Nivel 3</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Lora:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Importar Cropper.js para recortar imágenes -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <style>
+        /* Variables y Fuentes */
+        :root {
+            --dnd-red: #7b0000;
+            --dnd-bg: #f5f1e7;
+            --dnd-border: #2c241b;
+            --dnd-box-bg: rgba(255, 255, 255, 0.85); /* Fondo blanco sutilmente transparente para revelar la marca de agua */
+        }
+        body {
+            font-family: 'Lora', serif;
+            background-color: #1f2937;
+            background-image: radial-gradient(#374151 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: #1a1a1a;
+        }
+        h1, h2, h3, .dnd-font {
+            font-family: 'Cinzel', serif;
+        }
+
+        /* Estilos de las Páginas (A4) */
+        .sheet-page {
+            width: 210mm;
+            height: 297mm; /* Altura estricta A4 */
+            max-height: 297mm;
+            margin: 0 auto 30px auto;
+            background: var(--dnd-bg);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.6);
+            /* Restauramos el padding estándar para no deformar el pergamino */
+            padding: 12mm;
+            box-sizing: border-box;
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .editable:hover {
+            background-color: rgba(255, 235, 59, 0.2);
+            border-radius: 4px;
+            cursor: text;
+            transition: all 0.2s;
+            box-shadow: 0 0 0 2px rgba(255, 235, 59, 0.4);
+        }
+        
+        .editable:focus {
+            background-color: rgba(255, 255, 255, 0.8);
+            outline: none;
+            border-bottom: 2px dashed var(--dnd-red);
+        }
+
+        /* NUEVO: Soporte de Tailwind para mostrar viñetas en el editor */
+        .editable ul {
+            list-style-type: disc;
+            padding-left: 1.5rem;
+            margin-top: 0.25rem;
+            margin-bottom: 0.25rem;
+        }
+        .editable ol {
+            list-style-type: decimal;
+            padding-left: 1.5rem;
+            margin-top: 0.25rem;
+            margin-bottom: 0.25rem;
+        }
+
+        /* Scrollbars para cajas de texto largo en pantalla */
+        .custom-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background-color: rgba(0,0,0,0.2);
+            border-radius: 10px;
+        }
+
+        /* Formas de Atributos */
+        .attr-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border: 3px solid var(--dnd-border);
+            border-radius: 12px;
+            padding: 8px 4px 18px 4px;
+            position: relative;
+            background: var(--dnd-box-bg);
+            margin-bottom: 10px;
+            box-shadow: inset 0 0 8px rgba(0,0,0,0.05);
+        }
+        .attr-mod {
+            font-size: 1.4rem;
+            font-weight: bold;
+            font-family: 'Cinzel', serif;
+        }
+        .attr-score {
+            position: absolute;
+            bottom: -12px;
+            width: 36px;
+            height: 24px;
+            border: 2px solid var(--dnd-border);
+            border-radius: 12px;
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+            font-weight: bold;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        /* Escudo de CA */
+        .ac-shield {
+            background: var(--dnd-box-bg);
+            border: 2px solid var(--dnd-border);
+            border-radius: 8px 8px 40px 40px;
+            position: relative;
+            box-shadow: inset 0 0 8px rgba(0,0,0,0.02);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Cajas Generales */
+        .dnd-box {
+            border: 2px solid var(--dnd-border);
+            border-radius: 10px;
+            background: var(--dnd-box-bg);
+            padding: 8px;
+            position: relative;
+            box-shadow: inset 0 0 8px rgba(0,0,0,0.02);
+            display: flex;
+            flex-direction: column;
+        }
+        .dnd-box-title {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            font-size: 0.65rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: #000;
+            letter-spacing: 1px;
+            font-family: 'Cinzel', serif;
+            background-color: #e8e3d8;
+            border-top: 1px solid var(--dnd-border);
+            border-radius: 0 0 8px 8px;
+            padding: 3px 0;
+        }
+
+        /* Listas de Habilidades y Salvaciones */
+        .skill-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            font-size: 0.75rem;
+        }
+        .skill-list li {
+            display: flex;
+            align-items: center;
+            margin-bottom: 2px;
+            padding-bottom: 1px;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+        .prof-circle {
+            width: 9px;
+            height: 9px;
+            border: 1px solid var(--dnd-border);
+            border-radius: 50%;
+            margin-right: 5px;
+            display: inline-block;
+            background: white;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .prof-circle:hover {
+            box-shadow: 0 0 4px var(--dnd-border);
+            transform: scale(1.3);
+        }
+        .proficient .prof-circle {
+            background-color: var(--dnd-border);
+        }
+        .skill-mod {
+            border-bottom: 1px solid #999;
+            width: 22px;
+            text-align: center;
+            margin-right: 5px;
+            display: inline-block;
+            font-family: 'Cinzel', serif;
+            font-weight: bold;
+        }
+
+        /* Estilos de Impresión */
+        @media print {
+            body {
+                background: white;
+                background-image: none;
+                margin: 0;
+                padding: 0;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .sheet-page {
+                box-shadow: none;
+                margin: 0;
+                padding: 5mm;
+                width: 100%;
+                height: 297mm;
+                border: none;
+                background: white;
+                page-break-after: always;
+            }
+            .dnd-box, .attr-box, .ac-shield {
+                border-color: #000;
+                background: white;
+                box-shadow: none;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .dnd-box-title {
+                background-color: #f0f0f0;
+                border-color: #000;
+            }
+            .proficient .prof-circle {
+                background-color: #000;
+                border-color: #000;
+            }
+            .custom-scroll {
+                overflow: hidden !important;
+            }
+            @page {
+                margin: 0.5cm;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-10">
+
+    <!-- Controles de la Aplicación (No se imprimen) -->
+    <header class="bg-gray-900 border-b-4 border-yellow-600 text-white p-6 shadow-2xl no-print mb-8 relative z-10">
+        <div class="max-w-6xl mx-auto">
+            <h1 class="text-4xl font-bold mb-2 text-yellow-500 dnd-font tracking-wider"><i class="fa-solid fa-dragon mr-2"></i> Forja de Personajes D&D</h1>
+            <p class="mb-5 text-gray-400 font-sans text-sm md:text-base">Genera hojas de 2 páginas con layout optimizado. Describe tu personaje, selecciona su nivel y la IA aplicará las reglas correspondientes. <span class="text-yellow-400">Edita cualquier campo antes de imprimir.</span></p>
+            
+            <div class="flex flex-col gap-4 bg-gray-800 p-5 rounded-lg border border-gray-700 shadow-inner">
+                <!-- Fila 1: Concepto y Nivel -->
+                <div class="flex flex-col md:flex-row gap-4">
+                    <div class="flex-grow">
+                        <label class="block text-xs uppercase tracking-wider font-bold mb-2 text-gray-300" for="charPrompt">Concepto del Personaje:</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                <i class="fa-solid fa-wand-magic-sparkles text-gray-500"></i>
+                            </div>
+                            <input type="text" id="charPrompt" placeholder="Ej: Un paladín juramento de venganza dhampiro..." 
+                                   class="w-full pl-10 p-3 rounded-md text-white bg-gray-700 border-2 border-gray-600 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 focus:outline-none transition font-sans">
+                        </div>
+                    </div>
+                    <div class="w-full md:w-32">
+                        <label class="block text-xs uppercase tracking-wider font-bold mb-2 text-gray-300" for="charLevel">Nivel:</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                <i class="fa-solid fa-arrow-up-right-dots text-gray-500"></i>
+                            </div>
+                            <select id="charLevel" class="w-full pl-10 p-3 rounded-md text-white bg-gray-700 border-2 border-gray-600 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 focus:outline-none transition font-sans appearance-none">
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3" selected>3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                                <option value="11">11</option>
+                                <option value="12">12</option>
+                                <option value="13">13</option>
+                                <option value="14">14</option>
+                                <option value="15">15</option>
+                                <option value="16">16</option>
+                                <option value="17">17</option>
+                                <option value="18">18</option>
+                                <option value="19">19</option>
+                                <option value="20">20</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Fila 2: Directrices Obligatorias -->
+                <div class="w-full">
+                    <label class="block text-xs uppercase tracking-wider font-bold mb-2 text-gray-300" for="charGuidelines">Directrices para la IA (Opcional - Línea por línea):</label>
+                    <textarea id="charGuidelines" rows="2" placeholder="Ej:&#10;- El personaje debe estar ciego pero usa magia para ver.&#10;- Su arma principal es una enorme guadaña de hielo." class="w-full p-3 rounded-md text-white bg-gray-700 border-2 border-gray-600 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 focus:outline-none transition font-sans resize-y custom-scroll"></textarea>
+                </div>
+
+                <!-- Fila 3: Botones -->
+                <div class="flex flex-col md:flex-row gap-4 justify-end border-t border-gray-700 pt-4 mt-2">
+                    <button onclick="generateAICharacter()" class="w-full md:w-auto bg-gradient-to-r from-purple-800 to-indigo-600 hover:from-purple-700 hover:to-indigo-500 text-white font-bold py-3 px-8 rounded-md transition flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(124,58,237,0.5)] uppercase tracking-widest text-sm border border-purple-400">
+                        <i class="fa-solid fa-brain text-xl"></i> Forjar con IA ✨
+                    </button>
+                    <button onclick="generateCharacter()" class="w-full md:w-auto bg-gradient-to-r from-gray-700 to-gray-600 hover:from-gray-600 hover:to-gray-500 text-white font-bold py-3 px-4 rounded-md transition flex items-center justify-center gap-2 shadow-lg uppercase tracking-widest text-xs">
+                        <i class="fa-solid fa-dice text-lg"></i> Rápido (Local)
+                    </button>
+                    <button onclick="downloadPDF()" class="w-full md:w-auto bg-gradient-to-r from-green-700 to-green-600 hover:from-green-600 hover:to-green-500 text-white font-bold py-3 px-6 rounded-md transition flex items-center justify-center gap-2 shadow-lg hover:shadow-green-900/50 uppercase tracking-widest text-sm">
+                        <i class="fa-solid fa-file-pdf text-xl"></i> Guardar PDF
+                    </button>
+                    <button onclick="printSheet()" class="w-full md:w-auto bg-gradient-to-r from-blue-800 to-blue-600 hover:from-blue-700 hover:to-blue-500 text-white font-bold py-3 px-6 rounded-md transition flex items-center justify-center gap-2 shadow-lg hover:shadow-blue-900/50 uppercase tracking-widest text-sm">
+                        <i class="fa-solid fa-print text-xl"></i> Imprimir
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Estado de Carga Global IA -->
+    <div id="aiGlobalLoading" class="hidden fixed inset-0 bg-gray-900 bg-opacity-90 backdrop-blur-sm flex items-center justify-center z-50">
+        <div class="flex flex-col items-center gap-4 bg-[var(--dnd-bg)] p-8 rounded-xl shadow-2xl border-4 border-[var(--dnd-border)] text-center max-w-md">
+            <i class="fa-solid fa-dice-d20 fa-spin text-[var(--dnd-red)] text-7xl"></i>
+            <h3 class="text-[var(--dnd-border)] font-bold dnd-font text-2xl mt-2 tracking-widest uppercase">Invocando Magia...</h3>
+            <p id="loadingText" class="text-gray-700 font-sans text-sm">Calculando reglas del nivel seleccionado, asignando rasgos y ajustando el pergamino para que no haya solapamientos...</p>
+        </div>
+    </div>
+
+    <!-- Modal de Recorte de Imagen -->
+    <div id="cropModal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-90 backdrop-blur-sm flex items-center justify-center z-[60] p-4 no-print">
+        <div class="bg-white rounded-lg shadow-2xl p-5 w-full max-w-md flex flex-col gap-4 border-2 border-[var(--dnd-border)]">
+            <h3 class="font-bold text-lg dnd-font text-center border-b border-gray-300 pb-2 text-[var(--dnd-red)] uppercase tracking-widest">Ajustar Retrato</h3>
+            <div class="w-full h-80 bg-gray-100 relative rounded overflow-hidden shadow-inner">
+                <img id="imageToCrop" src="" class="max-w-full max-h-full block" alt="Para recortar">
+            </div>
+            <div class="flex justify-end gap-3 mt-2">
+                <button onclick="cancelCrop()" class="px-5 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded font-bold transition uppercase tracking-widest text-xs shadow">Cancelar</button>
+                <button onclick="confirmCrop()" class="px-5 py-2 bg-green-700 hover:bg-green-600 text-white rounded font-bold transition uppercase tracking-widest text-xs shadow">Aplicar Recorte</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenedor global para el PDF -->
+    <div id="dnd-sheets-container">
+
+    <!-- ========================================== -->
+    <!-- PÁGINA 1: MECÁNICAS Y COMBATE              -->
+    <!-- ========================================== -->
+    <div id="character-sheet-page-1" class="sheet-page">
+        
+        <!-- TEXTO SUPERIOR IZQUIERDO -->
+        <div class="absolute top-[6mm] left-[12mm] text-[9px] text-gray-400 font-bold uppercase tracking-widest select-none">
+            Herederos del Hielo Eterno
+        </div>
+
+        <!-- Header Página 1 (Altura Fija) -->
+        <div class="flex flex-col md:flex-row gap-4 mb-2 border-b-4 border-double border-[var(--dnd-border)] pb-2 flex-none relative z-10 mt-2">
+            <div class="md:w-2/5 flex flex-col justify-end">
+                <div class="border-b-2 border-[var(--dnd-border)] pb-1 mb-1 px-2">
+                    <span id="charName" class="text-3xl font-bold dnd-font editable text-[var(--dnd-red)] tracking-wide" contenteditable="true">Thorin Escudo de Roble</span>
+                </div>
+                <div class="text-[9px] uppercase font-bold text-gray-500 px-2 tracking-widest">Nombre del Personaje</div>
+            </div>
+            
+            <div class="md:w-3/5 bg-white p-2 rounded-xl border-2 border-[var(--dnd-border)] grid grid-cols-3 gap-x-4 gap-y-1 shadow-sm">
+                <div class="border-b border-gray-300 pb-1 flex flex-col justify-end"><span id="charClassLevel" class="editable font-semibold text-sm" contenteditable="true">Guerrero 3</span><span class="text-[8px] text-gray-500 uppercase tracking-wider block mt-1">Clase y Nivel</span></div>
+                <div class="border-b border-gray-300 pb-1 flex flex-col justify-end"><span id="charBackground" class="editable font-semibold text-sm" contenteditable="true">Soldado</span><span class="text-[8px] text-gray-500 uppercase tracking-wider block mt-1">Trasfondo</span></div>
+                <div class="border-b border-gray-300 pb-1 flex flex-col justify-end"><span id="charPlayer" class="editable font-semibold text-sm" contenteditable="true">Jugador 1</span><span class="text-[8px] text-gray-500 uppercase tracking-wider block mt-1">Jugador</span></div>
+                
+                <div class="border-b border-gray-300 pb-1 flex flex-col justify-end"><span id="charRace" class="editable font-semibold text-sm" contenteditable="true">Enano de las Colinas</span><span class="text-[8px] text-gray-500 uppercase tracking-wider block mt-1">Raza/Linaje</span></div>
+                <div class="border-b border-gray-300 pb-1 flex flex-col justify-end"><span id="charAlignment" class="editable font-semibold text-sm" contenteditable="true">Legal Bueno</span><span class="text-[8px] text-gray-500 uppercase tracking-wider block mt-1">Alineamiento</span></div>
+                <div class="border-b border-gray-300 pb-1 flex flex-col justify-end"><span id="charXP" class="editable font-semibold text-sm" contenteditable="true">900</span><span class="text-[8px] text-gray-500 uppercase tracking-wider block mt-1">Puntos Exp.</span></div>
+            </div>
+        </div>
+
+        <!-- Cuerpo de Página 1 (Flex Grow para tomar el resto) -->
+        <div class="grid grid-cols-12 gap-3 relative flex-grow min-h-0 h-full">
+            
+            <!-- Columna 1: Stats y Habilidades -->
+            <div class="col-span-12 md:col-span-4 flex flex-col gap-2 h-full">
+                <div class="flex gap-2 flex-grow min-h-0">
+                    <div class="flex flex-col gap-1 w-16" id="attributes-col">
+                        <!-- Generados por JS -->
+                    </div>
+
+                    <div class="flex-grow flex flex-col gap-2 min-h-0">
+                        <div class="dnd-box px-2 py-1 flex flex-row items-center justify-between shadow-sm flex-none">
+                            <span class="border-2 border-[var(--dnd-border)] rounded-md w-8 h-8 flex items-center justify-center text-lg font-bold editable dnd-font" contenteditable="true">0</span>
+                            <span class="text-[9px] font-bold uppercase tracking-widest text-right leading-none">Inspiración</span>
+                        </div>
+                        <div class="dnd-box px-2 py-1 flex flex-row items-center justify-between shadow-sm flex-none">
+                            <span id="profBonus" class="border-2 border-[var(--dnd-border)] rounded-full w-8 h-8 flex items-center justify-center text-lg font-bold editable dnd-font" contenteditable="true">+2</span>
+                            <span class="text-[9px] font-bold uppercase tracking-widest text-right leading-none">Bono de<br>Competencia</span>
+                        </div>
+
+                        <div class="dnd-box pt-2 px-3 pb-5 shadow-sm flex-none">
+                            <ul class="skill-list mb-1" id="saving-throws">
+                                <!-- Generadas por JS -->
+                            </ul>
+                            <div class="dnd-box-title">Tiradas de Salvación</div>
+                        </div>
+
+                        <div class="dnd-box pt-2 px-3 pb-5 shadow-sm flex-grow min-h-0">
+                            <ul class="skill-list overflow-y-auto custom-scroll mb-1" id="skills-list">
+                                <!-- Generadas por JS -->
+                            </ul>
+                            <div class="dnd-box-title">Habilidades</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="dnd-box py-1 flex flex-row items-center justify-center gap-2 shadow-sm flex-none">
+                    <span id="passivePerception" class="border-2 border-[var(--dnd-border)] rounded w-10 h-8 flex items-center justify-center text-lg font-bold editable dnd-font" contenteditable="true">10</span>
+                    <span class="text-[9px] font-bold uppercase tracking-widest leading-tight">Sabiduría Pasiva (Percepción)</span>
+                </div>
+            </div>
+
+            <!-- Columna 2: Combate -->
+            <div class="col-span-12 md:col-span-4 flex flex-col gap-2 h-full min-h-0">
+                
+                <div class="grid grid-cols-3 gap-2 flex-none h-[75px]">
+                    <div class="ac-shield shadow-sm">
+                        <div class="flex justify-center items-center h-full pb-5">
+                            <span id="acValue" class="text-3xl font-bold editable dnd-font text-center" contenteditable="true">16</span>
+                        </div>
+                        <span class="text-[7px] font-bold uppercase absolute bottom-2 w-full text-center leading-tight tracking-wide text-[var(--dnd-border)]">Clase<br>Armadura</span>
+                    </div>
+                    <div class="dnd-box !p-0 shadow-sm">
+                        <div class="flex justify-center items-center h-full pb-4">
+                            <span id="initiativeValue" class="text-3xl font-bold editable dnd-font text-center" contenteditable="true">+2</span>
+                        </div>
+                        <div class="dnd-box-title !text-[9px]">Iniciativa</div>
+                    </div>
+                    <div class="dnd-box !p-0 shadow-sm">
+                        <div class="flex justify-center items-center h-full pb-4">
+                            <span id="speedValue" class="text-2xl font-bold editable dnd-font text-center" contenteditable="true">30 pies</span>
+                        </div>
+                        <div class="dnd-box-title !text-[9px]">Velocidad</div>
+                    </div>
+                </div>
+
+                <div class="dnd-box pt-2 pb-5 px-3 shadow-sm bg-white flex-none">
+                    <div class="flex justify-between text-xs text-gray-500 mb-1 border-b-2 border-gray-200 pb-1">
+                        <span class="font-bold uppercase tracking-wider text-[9px]">Puntos de Golpe Máximos: <span id="hpMax" class="editable text-black ml-1 text-sm" contenteditable="true">28</span></span>
+                    </div>
+                    <div class="flex justify-center items-center py-1">
+                        <span id="hpCurrent" class="text-3xl font-bold editable text-gray-300 min-w-[50px] text-center" contenteditable="true"></span>
+                    </div>
+                    <div class="dnd-box-title">Puntos de Golpe Actuales</div>
+                </div>
+
+                <div class="dnd-box pt-2 pb-5 px-3 shadow-sm bg-white flex-[0.7] min-h-[60px]">
+                    <div class="flex justify-center items-center h-full">
+                        <span class="text-2xl font-bold editable text-gray-300 w-full text-center" contenteditable="true"></span>
+                    </div>
+                    <div class="dnd-box-title">Puntos de Golpe Temporales</div>
+                </div>
+
+                <div class="flex gap-2 flex-[0.8] min-h-[70px]">
+                    <div class="dnd-box pt-1 pb-5 px-2 w-1/2 shadow-sm bg-white">
+                        <div class="text-[9px] text-gray-500 border-b-2 border-gray-200 pb-1 font-bold uppercase tracking-wider text-center">Total: <span id="hitDiceTotal" class="editable text-black" contenteditable="true">3d10</span></div>
+                        <div class="flex justify-center items-center h-full">
+                            <span id="hitDice" class="text-xl font-bold editable dnd-font text-[var(--dnd-red)]" contenteditable="true">3d10</span>
+                        </div>
+                        <div class="dnd-box-title">Dados Golpe</div>
+                    </div>
+                    <div class="dnd-box pt-1 pb-5 px-2 w-1/2 flex flex-col justify-center shadow-sm bg-white">
+                        <div class="flex gap-1 text-[9px] font-bold mb-2 items-center justify-between">
+                            <span class="uppercase tracking-wider text-gray-600">Éxitos</span> <div class="flex gap-1"><input type="checkbox" class="w-2 h-2"><input type="checkbox" class="w-2 h-2"><input type="checkbox" class="w-2 h-2"></div>
+                        </div>
+                        <div class="flex gap-1 text-[9px] font-bold items-center justify-between">
+                            <span class="uppercase tracking-wider text-gray-600">Fallos</span> <div class="flex gap-1"><input type="checkbox" class="w-2 h-2"><input type="checkbox" class="w-2 h-2"><input type="checkbox" class="w-2 h-2"></div>
+                        </div>
+                        <div class="dnd-box-title text-[9px]">Salvs. Muerte</div>
+                    </div>
+                </div>
+
+                <div class="dnd-box pt-2 px-3 pb-5 flex-[2] flex flex-col shadow-sm bg-white min-h-0">
+                    <div class="overflow-y-auto custom-scroll flex-grow mb-1">
+                        <table class="w-full text-[10px] text-left mb-2">
+                            <thead>
+                                <tr class="bg-gray-100 text-[var(--dnd-border)] border-b-2 border-[var(--dnd-border)]">
+                                    <th class="p-1 uppercase tracking-wider">Nombre</th>
+                                    <th class="p-1 uppercase tracking-wider text-center">Bono</th>
+                                    <th class="p-1 uppercase tracking-wider">Daño/Tipo</th>
+                                </tr>
+                            </thead>
+                            <tbody id="attacksList" class="editable font-semibold text-gray-800" contenteditable="true">
+                                <tr>
+                                    <td class="p-1 border-b border-gray-200">Espada Larga</td>
+                                    <td class="p-1 border-b border-gray-200 text-center dnd-font">+5</td>
+                                    <td class="p-1 border-b border-gray-200">1d8+3 Cort</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        
+                        <!-- NUEVO: Botón para añadir filas manualmente (no se imprime) -->
+                        <button onclick="addAttackRow()" class="text-[9px] text-gray-500 hover:text-[var(--dnd-red)] font-bold uppercase tracking-wider mb-2 flex items-center gap-1 transition-colors no-print" contenteditable="false">
+                            <i class="fa-solid fa-plus"></i> Añadir Fila Manual
+                        </button>
+
+                        <div class="text-[10px] text-gray-400 italic editable p-1 border-2 border-dashed border-gray-200 rounded min-h-[35px]" contenteditable="true">
+                            Ataques o notas de combate.
+                        </div>
+                    </div>
+                    <div class="dnd-box-title">Ataques y Conjuros</div>
+                </div>
+
+            </div>
+
+            <!-- Columna 3: Competencias y Equipo -->
+            <div class="col-span-12 md:col-span-4 flex flex-col gap-2 h-full min-h-0">
+                
+                <div class="dnd-box pt-2 px-3 pb-5 flex-[1] shadow-sm min-h-0 flex flex-col">
+                    <div id="proficienciesList" class="editable text-[11px] leading-relaxed text-gray-800 whitespace-pre-wrap overflow-y-auto custom-scroll flex-grow mb-1" contenteditable="true"><span class="font-bold">Armaduras:</span> Todas
+<span class="font-bold">Armas:</span> Simples, Marciales
+<span class="font-bold">Herr:</span> Herrero
+<span class="font-bold">Idiomas:</span> Común, Enano</div>
+                    <div class="dnd-box-title">Otras Competencias e Idiomas</div>
+                </div>
+                
+                <div class="dnd-box pt-2 px-3 pb-5 flex-[1.5] shadow-sm min-h-0 flex flex-col">
+                    <div class="flex gap-2 h-full mb-1">
+                        <div class="flex flex-col gap-2 w-10 text-[9px] font-bold flex-none">
+                            <div class="border-2 border-gray-300 rounded px-1 py-1 flex justify-between bg-gray-50"><span class="text-gray-500">PC</span><span class="editable dnd-font" contenteditable="true">0</span></div>
+                            <div class="border-2 border-gray-300 rounded px-1 py-1 flex justify-between bg-gray-50"><span class="text-gray-500">PP</span><span class="editable dnd-font" contenteditable="true">0</span></div>
+                            <div class="border-2 border-gray-300 rounded px-1 py-1 flex justify-between bg-gray-50"><span class="text-gray-500">PE</span><span class="editable dnd-font" contenteditable="true">0</span></div>
+                            <div class="border-2 border-gray-300 rounded px-1 py-1 flex justify-between bg-gray-50"><span class="text-[var(--dnd-border)]">PO</span><span class="editable dnd-font" contenteditable="true">15</span></div>
+                            <div class="border-2 border-gray-300 rounded px-1 py-1 flex justify-between bg-gray-50"><span class="text-gray-500">PT</span><span class="editable dnd-font" contenteditable="true">0</span></div>
+                        </div>
+                        <div id="equipmentList" class="editable text-[11px] flex-grow whitespace-pre-wrap leading-relaxed text-gray-800 p-2 border-2 border-dashed border-gray-200 rounded overflow-y-auto custom-scroll" contenteditable="true">Mochila explorador
+Cota de Mallas
+Espada Larga
+Escudo
+Poción Curación</div>
+                    </div>
+                    <div class="dnd-box-title">Equipo</div>
+                </div>
+
+                <!-- NUEVO: CAJA DE RETRATO -->
+                <div id="portraitContainer" class="dnd-box pt-2 px-3 pb-5 flex-[1] shadow-sm min-h-0 flex flex-col items-center justify-center cursor-pointer overflow-hidden relative group bg-gray-50 hover:bg-gray-100 transition-colors border-dashed" onclick="document.getElementById('portraitUpload').click()">
+                    <input type="file" id="portraitUpload" accept="image/*" class="hidden" onchange="loadPortrait(event)">
+                    <img id="portraitImg" src="" class="absolute inset-0 w-full h-full object-cover hidden z-10" alt="Retrato">
+                    <div id="portraitPlaceholder" class="text-center text-gray-400 group-hover:text-[var(--dnd-red)] transition-colors z-0 flex flex-col items-center">
+                        <i class="fa-solid fa-user-astronaut text-3xl mb-2"></i>
+                        <p class="text-[9px] uppercase font-bold tracking-widest text-center px-2">Haz clic para subir Retrato</p>
+                    </div>
+                    <div class="dnd-box-title z-20">Retrato</div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- FOOTER CAMPAÑA PÁGINA 1 -->
+        <div class="absolute bottom-[4mm] right-[12mm] text-[9px] text-gray-500 font-bold uppercase tracking-widest flex gap-2 items-center">
+            Campaña: <span id="charCampaignPage1" class="editable text-[var(--dnd-red)] border-b border-dashed border-gray-300 min-w-[120px] text-right" contenteditable="true">La Aventura Eterna</span>
+        </div>
+
+    </div>
+
+
+    <!-- ========================================== -->
+    <!-- PÁGINA 2: LORE, RASGOS Y SUBCLASE          -->
+    <!-- ========================================== -->
+    <div id="character-sheet-page-2" class="sheet-page text-sm">
+        
+        <!-- TEXTO SUPERIOR IZQUIERDO -->
+        <div class="absolute top-[6mm] left-[12mm] text-[9px] text-gray-400 font-bold uppercase tracking-widest select-none">
+            Herederos del Hielo Eterno
+        </div>
+
+        <!-- Header Pequeño Página 2 -->
+        <div class="flex justify-end items-end mb-4 border-b-2 border-gray-400 pb-2 flex-none relative z-10 mt-2">
+            <span id="charNamePage2" class="hidden"></span>
+            <div class="text-[10px] uppercase font-bold text-gray-500 px-2 tracking-widest text-right">Detalles del Personaje</div>
+        </div>
+
+        <!-- Layout Flexible Rediseñado -->
+        <div class="grid grid-cols-12 gap-3 relative flex-grow min-h-0">
+            
+            <!-- Columna Izquierda: Personalidad, Aliados y Apariencia -->
+            <div class="col-span-12 md:col-span-4 flex flex-col gap-3 h-full min-h-0">
+                <div class="dnd-box p-3 bg-[#fbf9f4] flex flex-col gap-2 rounded-tl-[40px] shadow-sm flex-[1.6] !pb-4">
+                    <div class="relative flex-grow flex flex-col min-h-0">
+                        <div id="personalityTrait" class="editable text-xs flex-grow font-semibold text-gray-800 leading-relaxed overflow-y-auto custom-scroll mb-5" contenteditable="true">Soy estoico y hablo poco.</div>
+                        <div class="absolute bottom-0 w-full text-center text-[9px] font-bold uppercase text-gray-500 tracking-widest border-t border-gray-300 pt-1">Rasgos de Personalidad</div>
+                    </div>
+                    <div class="relative flex-grow flex flex-col min-h-0 border-t-2 border-gray-300 pt-2">
+                        <div id="idealsTrait" class="editable text-xs flex-grow font-semibold text-gray-800 leading-relaxed overflow-y-auto custom-scroll mb-5" contenteditable="true">Honor en todas las acciones.</div>
+                        <div class="absolute bottom-0 w-full text-center text-[9px] font-bold uppercase text-gray-500 tracking-widest border-t border-gray-300 pt-1">Ideales</div>
+                    </div>
+                    <div class="relative flex-grow flex flex-col min-h-0 border-t-2 border-gray-300 pt-2">
+                        <div id="bondsTrait" class="editable text-xs flex-grow font-semibold text-gray-800 leading-relaxed overflow-y-auto custom-scroll mb-5" contenteditable="true">Mi clan es lo más importante en mi vida.</div>
+                        <div class="absolute bottom-0 w-full text-center text-[9px] font-bold uppercase text-gray-500 tracking-widest border-t border-gray-300 pt-1">Vínculos</div>
+                    </div>
+                    <div class="relative flex-grow flex flex-col min-h-0 border-t-2 border-gray-300 pt-2">
+                        <div id="flawsTrait" class="editable text-xs flex-grow font-semibold text-gray-800 leading-relaxed overflow-y-auto custom-scroll mb-5" contenteditable="true">Desconfío profundamente de los elfos.</div>
+                        <div class="absolute bottom-0 w-full text-center text-[9px] font-bold uppercase text-gray-500 tracking-widest border-t border-gray-300 pt-1">Defectos</div>
+                    </div>
+                </div>
+
+                <div class="dnd-box pt-3 px-3 pb-5 flex-[0.7] shadow-sm min-h-0 flex flex-col">
+                    <div id="alliesOrganizations" class="editable text-xs leading-relaxed text-gray-800 whitespace-pre-wrap overflow-y-auto custom-scroll flex-grow mb-1" contenteditable="true">Símbolos y notas sobre facciones o aliados van aquí.</div>
+                    <div class="dnd-box-title">Aliados y Organizaciones</div>
+                </div>
+
+                <div class="dnd-box pt-3 px-3 pb-5 flex-[1.1] shadow-sm bg-white flex flex-col min-h-0">
+                    <div id="characterAppearance" class="editable text-xs leading-relaxed text-gray-800 whitespace-pre-wrap overflow-y-auto custom-scroll flex-grow mb-1" contenteditable="true">Barba trenzada, cota de mallas abollada por batallas pasadas.</div>
+                    <div class="dnd-box-title">Apariencia Física</div>
+                </div>
+            </div>
+
+            <!-- Columna Derecha Ancha: Rasgos e Historia -->
+            <div class="col-span-12 md:col-span-8 flex flex-col gap-3 h-full min-h-0">
+                
+                <!-- Rasgos Expandidos (Toman 2/3 del alto) -->
+                <div class="dnd-box pt-3 px-3 pb-5 flex-[2] shadow-sm flex flex-col bg-white rounded-tr-[40px] min-h-0">
+                    <h3 id="subclassName" class="text-center font-bold text-[var(--dnd-red)] uppercase tracking-widest border-b border-gray-300 pb-2 mb-2 editable dnd-font flex-none text-sm" contenteditable="true">Subclase: Campeón</h3>
+                    <div id="featuresTraits" class="editable text-[12px] flex-grow whitespace-pre-wrap leading-relaxed text-gray-800 overflow-y-auto custom-scroll mb-1" contenteditable="true">Genera un personaje para ver sus rasgos de clase de nivel 3 extraídos de diferentes manuales.
+
+**Estilo de Combate:** Defensa (+1 CA).
+**Acción Súbita:** Una acción adicional por descanso.
+**Crítico Mejorado:** Crítico con 19 o 20.</div>
+                    <div class="dnd-box-title">Rasgos y Características</div>
+                </div>
+
+                <!-- Historia Horizontal (Toma 1/3 del alto, pero a lo ancho) -->
+                <div class="dnd-box pt-3 px-3 pb-5 flex-[1] shadow-sm bg-[#fbf9f4] rounded-br-[40px] flex flex-col min-h-0">
+                    <div id="characterBackstory" class="editable text-xs leading-relaxed text-gray-800 whitespace-pre-wrap overflow-y-auto custom-scroll flex-grow mb-1" contenteditable="true">Describe tu concepto en la app y la Inteligencia Artificial escribirá aquí tu historia inmersiva, detallando tu trasfondo y cómo llegaste al nivel 3.</div>
+                    <div class="dnd-box-title">Historia del Personaje</div>
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- FOOTER CAMPAÑA PÁGINA 2 -->
+        <div class="absolute bottom-[4mm] right-[12mm] text-[9px] text-gray-500 font-bold uppercase tracking-widest flex gap-2 items-center">
+            Campaña: <span id="charCampaignPage2" class="editable text-[var(--dnd-red)] border-b border-dashed border-gray-300 min-w-[120px] text-right" contenteditable="true">La Aventura Eterna</span>
+        </div>
+
+    </div>
+
+    </div> <!-- Fin del contenedor del PDF -->
+
+    <!-- NUEVO: BARRA DE FORMATO FLOTANTE -->
+    <div id="formatToolbar" class="fixed bottom-8 right-8 bg-gray-900 border border-gray-600 p-3 rounded-xl shadow-2xl z-50 flex gap-2 transition-all duration-300 opacity-0 pointer-events-none no-print transform translate-y-4">
+        <div class="text-gray-400 text-[10px] uppercase font-bold absolute -top-5 right-1 tracking-widest drop-shadow-md">Editor de Texto</div>
+        <button onmousedown="event.preventDefault(); document.execCommand('bold', false, null);" class="w-10 h-10 bg-gray-800 text-white rounded hover:bg-gray-700 hover:text-yellow-400 transition shadow flex justify-center items-center" title="Negrita"><i class="fa-solid fa-bold"></i></button>
+        <button onmousedown="event.preventDefault(); document.execCommand('italic', false, null);" class="w-10 h-10 bg-gray-800 text-white rounded hover:bg-gray-700 hover:text-yellow-400 transition shadow flex justify-center items-center" title="Cursiva"><i class="fa-solid fa-italic"></i></button>
+        <button onmousedown="event.preventDefault(); document.execCommand('underline', false, null);" class="w-10 h-10 bg-gray-800 text-white rounded hover:bg-gray-700 hover:text-yellow-400 transition shadow flex justify-center items-center" title="Subrayado"><i class="fa-solid fa-underline"></i></button>
+        <button onmousedown="event.preventDefault(); document.execCommand('insertUnorderedList', false, null);" class="w-10 h-10 bg-gray-800 text-white rounded hover:bg-gray-700 hover:text-yellow-400 transition shadow flex justify-center items-center" title="Viñetas"><i class="fa-solid fa-list-ul"></i></button>
+        <div class="w-[1px] bg-gray-700 mx-1"></div>
+        <input type="color" id="textColorPicker" title="Color del Texto" class="w-10 h-10 bg-gray-800 rounded cursor-pointer border border-gray-600 p-1 shadow" value="#7b0000">
+    </div>
+
+    <!-- Motor Lógico de Generación de D&D y Gemini API -->
+    <script>
+        // Configuración de Gemini API
+        const apiKey = ""; // La clave de la API se inyecta automáticamente en el entorno
+        
+        // Bases de Datos de Módulos (Simuladas - Usadas para Generador Local)
+        const sources = {
+            phb: "Manual del Jugador",
+            xanathar: "Guía de Xanathar para Todo",
+            tasha: "Caldero de Todo de Tasha",
+            ravenloft: "Guía de Van Richten para Ravenloft",
+            motm: "Monstruos del Multiverso",
+            witchlight: "Más Allá de Witchlight",
+            asmodeus: "Cadenas de Asmodeo"
+        };
+
+        const races = [
+            { name: "Humano", source: sources.phb, traits: "Todos los atributos +1. Idioma extra.", speed: "30 pies" },
+            { name: "Elfo Oscuro (Drow)", source: sources.phb, traits: "Visión en la oscuridad, Magia Drow, Trance.", speed: "30 pies" },
+            { name: "Enano de las Colinas", source: sources.phb, traits: "Resistencia enana, Dureza enana (+1 PG/nivel).", speed: "25 pies" },
+            { name: "Dhampiro", source: sources.ravenloft, traits: "Mordisco vampírico, Trepar cual arácnido.", speed: "35 pies" },
+            { name: "Goblin", source: sources.motm, traits: "Huida ágil (Acción Adicional), Furia de los pequeños.", speed: "30 pies" },
+            { name: "Tabaxi", source: sources.motm, traits: "Agilidad felina (Doble velocidad 1 turno), Garras.", speed: "30 pies" }
+        ];
+
+        const classes = [
+            { name: "Guerrero", hd: "d10", saves: ["str", "con"], acBase: 16, initEquip: "Cota de Mallas, Espada Larga, Escudo", features: "**Estilo de Combate:** Defensa\n**Acción Súbita:** Acción adicional.\n**Crítico Mejorado (Campeón):** Crítico con 19 o 20.", sub: "Campeón" },
+            { name: "Pícaro", hd: "d8", saves: ["dex", "int"], acBase: 14, initEquip: "Armadura Cuero, 2 Dagas, Estoque, Herramientas ladrón", features: "**Ataque Furtivo:** 2d6.\n**Acción Astuta:** Destrabarse/Esconderse como acción adicional.\n**Asesinar (Asesino):** Ventaja contra criaturas que no han actuado.", sub: "Asesino" },
+            { name: "Mago", hd: "d6", saves: ["int", "wis"], acBase: 12, initEquip: "Túnicas, Libro de conjuros, Varita", features: "**Lanzamiento de Conjuros:** Trucos y hechizos de Nivel 2.\n**Recuperación Arcana:** Recuperas espacios al descansar brevemente.\n**Esculpir Conjuros (Evocación):** Proteges aliados de tus áreas.", sub: "Evocación" }
+        ];
+
+        const backgrounds = [
+            { name: "Soldado", skills: ["athletics", "intimidation"] },
+            { name: "Criminal", skills: ["deception", "stealth"] },
+            { name: "Erudito", skills: ["arcana", "history"] }
+        ];
+
+        // Definición de Atributos y Habilidades
+        const attrKeys = [
+            { id: "str", name: "Fuerza" }, { id: "dex", name: "Destreza" }, { id: "con", name: "Constitución" },
+            { id: "int", name: "Inteligencia" }, { id: "wis", name: "Sabiduría" }, { id: "cha", name: "Carisma" }
+        ];
+
+        const skillsDef = [
+            { id: "acrobatics", name: "Acrobacias", stat: "dex" }, { id: "arcana", name: "Arcanos", stat: "int" },
+            { id: "athletics", name: "Atletismo", stat: "str" }, { id: "stealth", name: "Sigilo", stat: "dex" },
+            { id: "history", name: "Historia", stat: "int" }, { id: "performance", name: "Interpretación", stat: "cha" },
+            { id: "intimidation", name: "Intimidación", stat: "cha" }, { id: "investigation", name: "Investigación", stat: "int" },
+            { id: "medicine", name: "Medicina", stat: "wis" }, { id: "nature", name: "Naturaleza", stat: "int" },
+            { id: "perception", name: "Percepción", stat: "wis" }, { id: "insight", name: "Perspicacia", stat: "wis" },
+            { id: "persuasion", name: "Persuasión", stat: "cha" }, { id: "religion", name: "Religión", stat: "int" },
+            { id: "sleight", name: "Juego de Manos", stat: "dex" }, { id: "survival", name: "Supervivencia", stat: "wis" },
+            { id: "animal", name: "Trato con Animales", stat: "wis" }, { id: "deception", name: "Engaño", stat: "cha" }
+        ];
+
+        function rollStats() {
+            let stats = {};
+            attrKeys.forEach(k => {
+                let rolls = Array.from({length: 4}, () => Math.floor(Math.random() * 6) + 1).sort((a,b)=>b-a);
+                stats[k.id] = rolls[0] + rolls[1] + rolls[2];
+            });
+            return stats;
+        }
+
+        function getMod(score) { return Math.floor((score - 10) / 2); }
+        function formatMod(mod) { return mod >= 0 ? `+${mod}` : mod; }
+
+        // Variables para el recortador
+        let cropper = null;
+
+        // Cargar Imagen de Retrato y abrir Modal
+        function loadPortrait(event) {
+            const file = event.target.files[0];
+            if (file) {
+                // 1. Calculamos la proporción exacta de la caja en este momento
+                const portraitBox = document.getElementById('portraitContainer');
+                const boxRatio = (portraitBox.clientWidth && portraitBox.clientHeight) 
+                    ? portraitBox.clientWidth / portraitBox.clientHeight 
+                    : NaN; // Fallback si por alguna razón falla
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const imgToCrop = document.getElementById('imageToCrop');
+                    imgToCrop.src = e.target.result;
+                    document.getElementById('cropModal').classList.remove('hidden');
+
+                    if (cropper) {
+                        cropper.destroy();
+                    }
+                    
+                    // Inicializar Cropper.js obligando a usar la proporción exacta de la caja
+                    cropper = new Cropper(imgToCrop, {
+                        aspectRatio: boxRatio, // <-- Proporción matemática perfecta
+                        viewMode: 1,
+                        autoCropArea: 1,
+                    });
+                }
+                reader.readAsDataURL(file);
+                // Limpiamos el input para permitir subir el mismo archivo si se canceló
+                event.target.value = '';
+            }
+        }
+
+        // Confirmar el recorte y aplicarlo
+        function confirmCrop() {
+            if (cropper) {
+                // Obtener el lienzo recortado (limitando el tamaño para no hacer pesado el PDF)
+                const canvas = cropper.getCroppedCanvas({
+                    maxWidth: 800,
+                    maxHeight: 800
+                });
+                
+                // Extraer a DataURL optimizado
+                const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                
+                const img = document.getElementById('portraitImg');
+                img.src = croppedDataUrl;
+                img.classList.remove('hidden');
+                document.getElementById('portraitPlaceholder').classList.add('hidden');
+                img.parentElement.classList.remove('border-dashed');
+                
+                closeCropModal();
+            }
+        }
+
+        function cancelCrop() {
+            closeCropModal();
+        }
+
+        function closeCropModal() {
+            document.getElementById('cropModal').classList.add('hidden');
+            if (cropper) {
+                cropper.destroy();
+                cropper = null;
+            }
+        }
+
+        // NUEVO: Función para agregar ataques manualmente
+        function addAttackRow() {
+            const tbody = document.getElementById('attacksList');
+            // Si la tabla dice "Sin ataques asignados", la limpiamos primero
+            if (tbody.innerText.includes("Sin ataques asignados")) {
+                tbody.innerHTML = '';
+            }
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="p-1 border-b border-gray-200">Nuevo Ataque</td>
+                <td class="p-1 border-b border-gray-200 text-center dnd-font">+0</td>
+                <td class="p-1 border-b border-gray-200">Daño</td>
+            `;
+            tbody.appendChild(tr);
+        }
+
+        // SINCRONIZADOR DE NOMBRES (Header P1 y Header P2)
+        document.getElementById('charName').addEventListener('input', function() {
+            document.getElementById('charNamePage2').innerText = this.innerText;
+        });
+
+        // SINCRONIZADOR DE CAMPAÑA (Footer P1 y Footer P2)
+        document.getElementById('charCampaignPage1').addEventListener('input', function() {
+            document.getElementById('charCampaignPage2').innerText = this.innerText;
+        });
+        document.getElementById('charCampaignPage2').addEventListener('input', function() {
+            document.getElementById('charCampaignPage1').innerText = this.innerText;
+        });
+
+        // Generador Principal Básico (Nivel 3)
+        function generateCharacter() {
+            const prompt = document.getElementById('charPrompt').value.toLowerCase();
+            const level = parseInt(document.getElementById('charLevel').value) || 3;
+            
+            let selectedRace = races[Math.floor(Math.random() * races.length)];
+            let selectedClass = classes[Math.floor(Math.random() * classes.length)];
+            let selectedBg = backgrounds[Math.floor(Math.random() * backgrounds.length)];
+            let name = prompt ? prompt.split(' ')[0] : "Héroe Veloz";
+
+            const stats = rollStats();
+            stats[selectedClass.saves[0]] += 2;
+            stats[selectedClass.saves[1]] += 1;
+
+            const mods = {};
+            attrKeys.forEach(k => mods[k.id] = getMod(stats[k.id]));
+            
+            // Fórmula oficial de D&D para calcular el bono de competencia
+            const profBonus = Math.floor((level - 1) / 4) + 2; 
+
+            // Headers
+            document.getElementById('charName').innerText = name;
+            document.getElementById('charNamePage2').innerText = name;
+            document.getElementById('charClassLevel').innerText = `${selectedClass.name} ${level}`;
+            document.getElementById('charRace').innerText = `${selectedRace.name}`;
+            document.getElementById('charBackground').innerText = selectedBg.name;
+            document.getElementById('charCampaignPage1').innerText = "Campaña Desconocida";
+            document.getElementById('charCampaignPage2').innerText = "Campaña Desconocida";
+
+            // Atributos
+            const attrContainer = document.getElementById('attributes-col');
+            attrContainer.innerHTML = '';
+            attrKeys.forEach(k => {
+                attrContainer.innerHTML += `
+                    <div class="attr-box">
+                        <span class="text-[9px] uppercase font-bold text-gray-500 mb-1">${k.name.substring(0,3)}</span>
+                        <span class="attr-mod editable" contenteditable="true">${formatMod(mods[k.id])}</span>
+                        <div class="attr-score editable" contenteditable="true">${stats[k.id]}</div>
+                    </div>
+                `;
+            });
+
+            // Salvaciones
+            const savesContainer = document.getElementById('saving-throws');
+            savesContainer.innerHTML = '';
+            attrKeys.forEach(k => {
+                const isProficient = selectedClass.saves.includes(k.id);
+                savesContainer.innerHTML += `
+                    <li class="${isProficient ? 'proficient' : ''}">
+                        <span class="prof-circle" title="Click para alternar" onclick="this.parentElement.classList.toggle('proficient')"></span>
+                        <span class="skill-mod editable" contenteditable="true">${formatMod(mods[k.id] + (isProficient ? profBonus : 0))}</span>
+                        <span class="capitalize">${k.name}</span>
+                    </li>
+                `;
+            });
+
+            // Habilidades
+            let profSkills = [...selectedBg.skills];
+            const availableSkills = skillsDef.filter(s => !profSkills.includes(s.id));
+            profSkills.push(availableSkills[0].id, availableSkills[1].id);
+
+            const skillsContainer = document.getElementById('skills-list');
+            skillsContainer.innerHTML = '';
+            const sortedSkills = [...skillsDef].sort((a, b) => a.name.localeCompare(b.name));
+            sortedSkills.forEach(s => {
+                const isProficient = profSkills.includes(s.id);
+                skillsContainer.innerHTML += `
+                    <li class="${isProficient ? 'proficient' : ''}">
+                        <span class="prof-circle" title="Click para alternar" onclick="this.parentElement.classList.toggle('proficient')"></span>
+                        <span class="skill-mod editable" contenteditable="true">${formatMod(mods[s.stat] + (isProficient ? profBonus : 0))}</span>
+                        <span>${s.name} <span class="text-[8px] text-gray-400">(${s.stat.toUpperCase()})</span></span>
+                    </li>
+                `;
+            });
+
+            // Combate
+            document.getElementById('passivePerception').innerText = 10 + mods.wis + (profSkills.includes("perception") ? profBonus : 0);
+            document.getElementById('acValue').innerText = selectedClass.acBase + (selectedClass.acBase < 15 ? mods.dex : 0); 
+            document.getElementById('initiativeValue').innerText = formatMod(mods.dex);
+            document.getElementById('speedValue').innerText = selectedRace.speed;
+
+            // HP Escala según el nivel
+            const hpBase = parseInt(selectedClass.hd.replace('d', ''));
+            const avgHp = Math.floor(hpBase / 2) + 1;
+            const maxHp = hpBase + (avgHp * (level - 1)) + (mods.con * level) + (selectedRace.name.includes("Enano") ? level : 0);
+            
+            document.getElementById('hpMax').innerText = maxHp;
+            document.getElementById('hitDiceTotal').innerText = `${level}${selectedClass.hd}`;
+            document.getElementById('hitDice').innerText = `${level}${selectedClass.hd}`;
+
+            // Listas y Rasgos
+            document.getElementById('subclassName').innerText = `Subclase: ${selectedClass.sub}`;
+            document.getElementById('featuresTraits').innerHTML = `<b>Racial:</b> ${selectedRace.traits}\n\n${selectedClass.features}`;
+            document.getElementById('equipmentList').innerText = selectedClass.initEquip;
+
+            // Ataques básicos
+            document.getElementById('attacksList').innerHTML = `
+                <tr><td class="p-1 border-b border-gray-200">Arma Principal</td><td class="p-1 border-b border-gray-200 text-center dnd-font">${formatMod(mods.str > mods.dex ? mods.str+profBonus : mods.dex+profBonus)}</td><td class="p-1 border-b border-gray-200">1d8${formatMod(mods.str > mods.dex ? mods.str : mods.dex)} Daño</td></tr>
+            `;
+
+            document.getElementById('characterBackstory').innerText = "Generación rápida aplicada. Usa la Inteligencia Artificial para desarrollar una historia inmersiva.";
+            document.getElementById('alliesOrganizations').innerText = "Símbolos y notas sobre facciones o aliados van aquí.";
+        }
+
+        // --- GEMINI API INTEGRATION ---
+        
+        async function fetchWithRetry(url, options, retries = 5) {
+            const delays = [1000, 2000, 4000, 8000, 16000];
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        const errorDetails = await response.text();
+                        throw new Error(`HTTP ${response.status}: Respuesta del servidor bloqueada o errónea.`);
+                    }
+                    return await response.json();
+                } catch (e) {
+                    if (i === retries - 1) throw e;
+                    await new Promise(res => setTimeout(res, delays[i]));
+                }
+            }
+        }
+
+        // Función auxiliar para parsear Markdown básico de la IA a HTML
+        function parseAIMarkdown(text) {
+            if (!text) return "";
+            return String(text)
+                .replace(/\n/g, '<br>')
+                .replace(/\*\*(.*?)\*\*/g, '<span class="font-bold text-[var(--dnd-red)]">$1</span>')
+                .replace(/\*(.*?)\*/g, '<i>$1</i>');
+        }
+
+        // Generar personaje con IA (Dividido en 2 Fases)
+        async function generateAICharacter() {
+            const loader = document.getElementById('aiGlobalLoading');
+            const loadingText = document.getElementById('loadingText');
+            const promptInput = document.getElementById('charPrompt').value.trim();
+            const guidelinesInput = document.getElementById('charGuidelines').value.trim();
+            const level = parseInt(document.getElementById('charLevel').value) || 3;
+            
+            loader.classList.remove('hidden');
+
+            // Cálculo de Bono de Competencia oficial para pasarlo a la IA
+            const profBonus = Math.floor((level - 1) / 4) + 2; 
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+            let userPrompt = promptInput ? `Concepto deseado: ${promptInput}` : "Concepto deseado: Personaje único y fascinante, elige su clase y raza al azar.";
+            if (guidelinesInput) {
+                userPrompt += `\n\nDIRECTRICES Y REGLAS OBLIGATORIAS:\n${guidelinesInput}`;
+            }
+
+            // ==========================================
+            // FASE 1: MATEMÁTICAS, ESTADÍSTICAS Y COMBATE
+            // ==========================================
+            loadingText.innerHTML = `<b>Paso 1 de 2: Forjando el Cuerpo y las Matemáticas...</b><br><span class="text-xs text-gray-500">Calculando atributos optimizados, defensas y ataques de Nivel ${level}</span>`;
+            
+            const systemPrompt1 = `Eres un creador experto de personajes de D&D 5.5e. TU ÚNICA TAREA AHORA ES CALCULAR LAS ESTADÍSTICAS Y COMBATE.
+NIVEL DEL PERSONAJE: ${level}
+BONO DE COMPETENCIA: +${profBonus}
+REGLAS ESTRICTAS:
+- MIN-MAXING: Optimiza los atributos (1 a 20) según la clase principal. Usa Array Estándar o Point Buy mejorado.
+- La CD de Salvación de conjuros = (8 + ${profBonus} + Modificador Lanzamiento).
+- Bono de Ataque = (+${profBonus} + Modificador STR/DEX/Lanzamiento).
+- hpMax: Escala la vida según el nivel ${level} y Constitución.
+- saveProficiencies: Devuelve exactamente 2 identificadores en minúscula ("str", "dex", "con", "int", "wis", "cha").
+- skillProficiencies: Devuelve de 4 a 6 identificadores de habilidades oficiales en minúscula.
+- Genera TODO en Español.`;
+
+            const payload1 = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: { parts: [{ text: systemPrompt1 }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        required: ["name", "race", "classLevel", "subclass", "background", "alignment", "campaign", "stats", "ac", "hpMax", "hitDice", "speed", "saveProficiencies", "skillProficiencies", "attacks"],
+                        properties: {
+                            name: { type: "STRING" }, race: { type: "STRING" }, classLevel: { type: "STRING" }, subclass: { type: "STRING" },
+                            background: { type: "STRING" }, alignment: { type: "STRING" }, campaign: { type: "STRING" },
+                            stats: { type: "OBJECT", properties: { str: { type: "INTEGER" }, dex: { type: "INTEGER" }, con: { type: "INTEGER" }, int: { type: "INTEGER" }, wis: { type: "INTEGER" }, cha: { type: "INTEGER" } } },
+                            saveProficiencies: { type: "ARRAY", items: { type: "STRING" } }, skillProficiencies: { type: "ARRAY", items: { type: "STRING" } },
+                            ac: { type: "INTEGER" }, hpMax: { type: "INTEGER" }, hitDice: { type: "STRING" }, speed: { type: "STRING" },
+                            attacks: { type: "ARRAY", items: { type: "OBJECT", properties: { name: { type: "STRING" }, bonus: { type: "STRING" }, damage: { type: "STRING" } } } }
+                        }
+                    }
+                }
+            };
+
+            let aiData1;
+            try {
+                const result1 = await fetchWithRetry(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload1) });
+                let textResponse1 = result1?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!textResponse1) throw new Error("Fallo en la Fase 1.");
+                aiData1 = JSON.parse(textResponse1.replace(/^```json\n?|```$/g, '').trim());
+            } catch (error) {
+                console.error(error);
+                showToast(`Error en la Fase 1: ${error.message}`);
+                loader.classList.add('hidden');
+                return;
+            }
+
+            // ==========================================
+            // FASE 2: HISTORIA, RASGOS Y MAESTRÍAS
+            // ==========================================
+            loadingText.innerHTML = `<b>Paso 2 de 2: Invocando el Alma y la Historia...</b><br><span class="text-xs text-gray-500">Redactando el lore, calculando equipo y listando Maestrías de Armas (5.5e)</span>`;
+
+            const systemPrompt2 = `Eres un DM experto de D&D 5.5e. Ya se han generado las estadísticas de este personaje de Nivel ${level}. 
+DATOS BASE DEL PERSONAJE:
+Raza: ${aiData1.race} | Clase: ${aiData1.classLevel} | Subclase: ${aiData1.subclass} | Trasfondo: ${aiData1.background}.
+TU TAREA ES CREAR EL LORE Y LOS TEXTOS DESCRIPTIVOS:
+- "features": Enumera los rasgos raciales, de clase y subclase a nivel JUGABLE. REGLA 5.5e ESTRICTA: Debes detallar qué hace mecánicamente cada Maestría de Arma elegida. Formato: **Nombre** (*Mecánica*): Explicación. Incluye la lista de hechizos si es lanzador de conjuros.
+- "proficiencies": Lista de armas, armaduras e idiomas en texto plano.
+- "equipment": Su equipo inicial y dinero (PO).
+- "backstory", "appearance", "personality", "ideal", "bond", "flaw": Escríbelos con narrativa inmersiva y épica.
+- Genera TODO en Español.`;
+
+            const payload2 = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: { parts: [{ text: systemPrompt2 }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        required: ["proficiencies", "equipment", "features", "allies", "personality", "ideal", "bond", "flaw", "appearance", "backstory"],
+                        properties: {
+                            proficiencies: { type: "STRING" }, equipment: { type: "STRING" }, features: { type: "STRING" }, allies: { type: "STRING" },
+                            personality: { type: "STRING" }, ideal: { type: "STRING" }, bond: { type: "STRING" }, flaw: { type: "STRING" },
+                            appearance: { type: "STRING" }, backstory: { type: "STRING" }
+                        }
+                    }
+                }
+            };
+
+            let aiData2;
+            try {
+                const result2 = await fetchWithRetry(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload2) });
+                let textResponse2 = result2?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!textResponse2) throw new Error("Fallo en la Fase 2.");
+                aiData2 = JSON.parse(textResponse2.replace(/^```json\n?|```$/g, '').trim());
+            } catch (error) {
+                console.error(error);
+                showToast(`Error en la Fase 2: ${error.message}`);
+                loader.classList.add('hidden');
+                return;
+            }
+
+            // ==========================================
+            // APLICAR TODO AL DOM (Fase 1 y Fase 2 unidas)
+            // ==========================================
+            try {
+                // Header P1 y P2
+                document.getElementById('charName').innerText = aiData1.name || "Héroe Generado";
+                document.getElementById('charNamePage2').innerText = aiData1.name || "Héroe Generado";
+                document.getElementById('charClassLevel').innerText = aiData1.classLevel || "Aventurero 3";
+                document.getElementById('charRace').innerText = aiData1.race || "Raza desconocida";
+                document.getElementById('charBackground').innerText = aiData1.background || "Aventurero";
+                document.getElementById('charAlignment').innerText = aiData1.alignment || "Neutral";
+                document.getElementById('charCampaignPage1').innerText = aiData1.campaign || "La Aventura Eterna";
+                document.getElementById('charCampaignPage2').innerText = aiData1.campaign || "La Aventura Eterna";
+
+                document.getElementById('profBonus').innerText = `+${profBonus}`;
+
+                // Atributos
+                const mods = {};
+                const attrContainer = document.getElementById('attributes-col');
+                attrContainer.innerHTML = '';
+                const safeStats = {
+                    str: parseInt(aiData1.stats?.str) || 10, dex: parseInt(aiData1.stats?.dex) || 10, con: parseInt(aiData1.stats?.con) || 10,
+                    int: parseInt(aiData1.stats?.int) || 10, wis: parseInt(aiData1.stats?.wis) || 10, cha: parseInt(aiData1.stats?.cha) || 10
+                };
+                attrKeys.forEach(k => {
+                    const score = safeStats[k.id];
+                    mods[k.id] = getMod(score);
+                    attrContainer.innerHTML += `
+                        <div class="attr-box">
+                            <span class="text-[9px] uppercase font-bold text-gray-500 mb-1">${k.name.substring(0,3)}</span>
+                            <span class="attr-mod editable" contenteditable="true">${formatMod(mods[k.id])}</span>
+                            <div class="attr-score editable" contenteditable="true">${score}</div>
+                        </div>
+                    `;
+                });
+
+                // Salvaciones y Habilidades
+                const savesContainer = document.getElementById('saving-throws');
+                savesContainer.innerHTML = '';
+                const saveList = Array.isArray(aiData1.saveProficiencies) ? aiData1.saveProficiencies : [];
+                attrKeys.forEach(k => {
+                    const isProficient = saveList.includes(k.id);
+                    savesContainer.innerHTML += `<li class="${isProficient ? 'proficient' : ''}"><span class="prof-circle" onclick="this.parentElement.classList.toggle('proficient')"></span><span class="skill-mod editable" contenteditable="true">${formatMod(mods[k.id] + (isProficient ? profBonus : 0))}</span><span class="capitalize">${k.name}</span></li>`;
+                });
+
+                const skillsContainer = document.getElementById('skills-list');
+                skillsContainer.innerHTML = '';
+                const sortedSkills = [...skillsDef].sort((a, b) => a.name.localeCompare(b.name));
+                const skillList = Array.isArray(aiData1.skillProficiencies) ? aiData1.skillProficiencies : [];
+                sortedSkills.forEach(s => {
+                    const isProficient = skillList.includes(s.id);
+                    skillsContainer.innerHTML += `<li class="${isProficient ? 'proficient' : ''}"><span class="prof-circle" onclick="this.parentElement.classList.toggle('proficient')"></span><span class="skill-mod editable" contenteditable="true">${formatMod(mods[s.stat] + (isProficient ? profBonus : 0))}</span><span>${s.name} <span class="text-[8px] text-gray-400">(${s.stat.toUpperCase()})</span></span></li>`;
+                });
+
+                // Combate Numérico
+                document.getElementById('passivePerception').innerText = 10 + mods.wis + (skillList.includes("perception") ? profBonus : 0);
+                document.getElementById('acValue').innerText = aiData1.ac || 10;
+                document.getElementById('initiativeValue').innerText = formatMod(mods.dex);
+                document.getElementById('speedValue').innerText = aiData1.speed || "30 pies";
+                document.getElementById('hpMax').innerText = aiData1.hpMax || 20;
+                document.getElementById('hitDiceTotal').innerText = aiData1.hitDice || "3d8";
+                document.getElementById('hitDice').innerText = aiData1.hitDice || "3d8";
+
+                // Ataques
+                const attacksList = document.getElementById('attacksList');
+                attacksList.innerHTML = '';
+                const atkArray = Array.isArray(aiData1.attacks) ? aiData1.attacks : [];
+                if(atkArray.length > 0) {
+                    atkArray.forEach(atk => {
+                        attacksList.innerHTML += `<tr><td class="p-1 border-b border-gray-200">${atk.name}</td><td class="p-1 border-b border-gray-200 text-center dnd-font">${atk.bonus}</td><td class="p-1 border-b border-gray-200">${atk.damage}</td></tr>`;
+                    });
+                } else {
+                    attacksList.innerHTML = `<tr><td colspan="3" class="p-1 border-b border-gray-200 text-center italic">Sin ataques asignados.</td></tr>`;
+                }
+
+                // Equipo y Proficiencias (De Fase 2)
+                document.getElementById('proficienciesList').innerHTML = parseAIMarkdown(aiData2.proficiencies || "Ninguna especial.");
+                document.getElementById('equipmentList').innerHTML = parseAIMarkdown(aiData2.equipment || "Equipo inicial básico.");
+
+                // PÁGINA 2: LORE (De Fase 2)
+                document.getElementById('personalityTrait').innerText = aiData2.personality || "Desconocido";
+                document.getElementById('idealsTrait').innerText = aiData2.ideal || "Desconocido";
+                document.getElementById('bondsTrait').innerText = aiData2.bond || "Desconocido";
+                document.getElementById('flawsTrait').innerText = aiData2.flaw || "Desconocido";
+                
+                document.getElementById('subclassName').innerText = `Subclase: ${aiData1.subclass || "Ninguna"}`;
+                
+                document.getElementById('featuresTraits').innerHTML = parseAIMarkdown(aiData2.features || "Rasgos no generados.");
+                document.getElementById('alliesOrganizations').innerHTML = parseAIMarkdown(aiData2.allies || "Sin aliados conocidos.");
+                document.getElementById('characterAppearance').innerHTML = parseAIMarkdown(aiData2.appearance || "Apariencia misteriosa.");
+                document.getElementById('characterBackstory').innerHTML = parseAIMarkdown(aiData2.backstory || "Historia envuelta en misterio.");
+
+            } catch (error) {
+                console.error("Error al aplicar DOM:", error);
+                showToast(`Error al escribir la hoja: ${error.message}`);
+            } finally {
+                loader.classList.add('hidden');
+            }
+        }
+
+        // --- SISTEMA DE NOTIFICACIONES E IMPRESIÓN ---
+        function showToast(message, duration = 6000) {
+            let toast = document.getElementById('toastNotification');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'toastNotification';
+                toast.className = 'fixed bottom-5 left-1/2 transform -translate-x-1/2 bg-gray-900 text-white px-6 py-4 rounded-lg shadow-2xl transition-opacity duration-300 opacity-0 z-[100] text-center text-sm border border-gray-600 w-11/12 max-w-lg no-print';
+                document.body.appendChild(toast);
+            }
+            toast.innerHTML = `<i class="fa-solid fa-circle-info text-blue-400 mr-2"></i> ${message}`;
+            
+            toast.classList.remove('hidden');
+            void toast.offsetWidth; // Forzar reflow para que funcione la transición
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            
+            setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.classList.add('hidden'), 300);
+            }, duration);
+        }
+
+        function printSheet() {
+            window.focus();
+            try {
+                window.print();
+                // En muchos entornos "sandbox" (como el previsualizador), window.print() es bloqueado silenciosamente.
+                // Mostramos una notificación flotante indicando la solución.
+                setTimeout(() => {
+                    showToast("Si no aparece el menú de impresión, usa el botón verde de <b>Guardar PDF</b>.");
+                }, 1000);
+            } catch (e) {
+                showToast("La impresión está bloqueada en este visor. Por favor, usa el botón verde de <b>Guardar PDF</b>.");
+            }
+        }
+
+        function downloadPDF() {
+            showToast("Forjando PDF... Por favor, espera unos segundos.", 4000);
+            
+            const element = document.getElementById('dnd-sheets-container');
+            const pages = document.querySelectorAll('.sheet-page');
+            
+            // Eliminar temporalmente las sombras y márgenes para que el PDF salga limpio
+            pages.forEach(p => {
+                p.style.boxShadow = 'none';
+                p.style.margin = '0';
+                // NUEVO: Reducimos 0.5mm la altura para evitar el desbordamiento de píxeles fantasma
+                p.style.height = '296.5mm'; 
+            });
+
+            // Generar un nombre de archivo bonito
+            const charNameRaw = document.getElementById('charName').innerText;
+            const charName = charNameRaw ? charNameRaw.replace(/[^a-z0-9]/gi, '_').toLowerCase() : 'personaje';
+            const filename = `Hoja_DnD_${charName}.pdf`;
+
+            // Configuración de html2pdf
+            const opt = {
+                margin:       0,
+                filename:     filename,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, logging: false },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            // Ejecutar la creación del PDF
+            html2pdf().set(opt).from(element).save().then(() => {
+                // Restaurar los estilos web (sombras, separación y altura)
+                pages.forEach(p => {
+                    p.style.boxShadow = '';
+                    p.style.margin = '';
+                    p.style.height = ''; 
+                });
+                showToast("¡El PDF ha sido invocado con éxito! Revisa tus descargas.", 5000);
+            }).catch(err => {
+                console.error("Error al generar PDF:", err);
+                showToast("Error arcano al generar el PDF. Intenta imprimir de forma clásica.");
+            });
+        }
+
+        // --- SISTEMA DE BARRA DE FORMATO FLOTANTE ---
+        let savedRange = null; // Guarda el rango de texto seleccionado
+        
+        // Guardar siempre la última selección válida de texto
+        document.addEventListener('selectionchange', () => {
+            const selection = window.getSelection();
+            if (selection.rangeCount > 0) {
+                savedRange = selection.getRangeAt(0);
+            }
+        });
+
+        // Mostrar la barra solo al interactuar con un texto editable
+        document.addEventListener('focusin', (e) => {
+            if (e.target && e.target.classList && e.target.classList.contains('editable')) {
+                const tb = document.getElementById('formatToolbar');
+                if (tb) tb.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-4');
+            }
+        });
+
+        // Ocultar la barra al quitar el foco del texto editable
+        document.addEventListener('focusout', (e) => {
+            setTimeout(() => {
+                // Se usa setTimeout para dar tiempo a que el clic en los botones de la barra se registre
+                if (!document.activeElement || !document.activeElement.classList || !document.activeElement.classList.contains('editable')) {
+                    const tb = document.getElementById('formatToolbar');
+                    if (tb) tb.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4');
+                }
+            }, 150);
+        });
+
+        // Selector de color con intercepción para no perder la selección del texto
+        const colorPicker = document.getElementById('textColorPicker');
+        if(colorPicker) {
+            colorPicker.addEventListener('input', function(e) {
+                if (savedRange) {
+                    const selection = window.getSelection();
+                    selection.removeAllRanges();
+                    selection.addRange(savedRange);
+                }
+                document.execCommand('foreColor', false, e.target.value);
+            });
+        }
+
+        window.onload = generateCharacter;
+    </script>
+</body>
+</html>
